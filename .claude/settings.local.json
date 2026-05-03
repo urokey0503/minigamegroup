@@ -1,13 +1,26 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git --version)",
-      "Bash(gh --version)",
-      "Bash(gh auth *)",
-      "Bash(git commit -m ' *)",
-      "Bash(git config *)",
-      "Bash(gh repo *)",
-      "Bash(where bash *)"
+      "Bash(git *)",
+      "Bash(gh *)",
+      "Bash(python *)",
+      "Bash(bash *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "fp=$(python -c \"import sys,json; d=json.load(sys.stdin); print(d.get('tool_input',{}).get('file_path',''))\" 2>/dev/null); repo=\"C:/Users/uroke/OneDrive/바탕 화면/Demo\"; cd \"$repo\" && git add . && git diff --cached --quiet && exit 0 || (git commit -m \"Auto-commit: update ${fp##*/}\" && git push origin master) 2>/dev/null || true",
+            "timeout": 30,
+            "statusMessage": "GitHub에 자동 커밋 중..."
+          }
+        ]
+      }
     ]
   }
 }

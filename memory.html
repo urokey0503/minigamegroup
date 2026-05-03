@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🃏 카드 뒤집기</title>
+  <style>
+    :root {
+      --bg: #0d0d1a;
+      --surface: #16213e;
+      --border: #0f3460;
+      --accent: #e94560;
+      --accent2: #4fc3f7;
+      --text: #e8e8f0;
+      --muted: #8892a4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+      padding: 20px;
+    }
+    .back-link {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.2s;
+    }
+    .back-link:hover { color: var(--text); }
+    h1 {
+      color: var(--accent);
+      font-size: 2rem;
+      margin-bottom: 16px;
+      letter-spacing: 2px;
+    }
+    #panel {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 24px;
+      margin-bottom: 16px;
+      color: var(--text);
+      font-size: 1.1rem;
+    }
+    .stat { display: flex; align-items: center; gap: 6px; }
+    .stat span { font-size: 1.3rem; font-weight: bold; color: var(--accent); }
+    #reset-btn {
+      font-size: 1.5rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    #reset-btn:hover { transform: scale(1.3); }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(4, 80px);
+      gap: 10px;
+      background: var(--border);
+      padding: 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+    }
+    .card {
+      width: 80px;
+      height: 80px;
+      perspective: 600px;
+      cursor: pointer;
+    }
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.4s;
+      border-radius: 10px;
+    }
+    .card.flipped .card-inner,
+    .card.matched .card-inner { transform: rotateY(180deg); }
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--border);
+    }
+    .card-front {
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 1.8rem;
+      transition: background 0.15s;
+    }
+    .card-back {
+      background: #1a2d50;
+      font-size: 2rem;
+      transform: rotateY(180deg);
+      border-color: var(--accent2);
+    }
+    .card.matched .card-back {
+      background: #1a3a2a;
+      border-color: #81c784;
+    }
+    .card:not(.flipped):not(.matched):hover .card-front {
+      background: #1f2f5a;
+    }
+    #message {
+      margin-top: 16px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      height: 32px;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+
+<a class="back-link" href="index.html">← 게임 목록</a>
+<h1>🃏 카드 뒤집기</h1>
+
+<div id="panel">
+  <div class="stat">🔄 <span id="moves">0</span>번</div>
+  <button id="reset-btn" title="새 게임">🔀</button>
+  <div class="stat">✅ <span id="pairs">0</span>/8</div>
+</div>
+
+<div id="board"></div>
+<div id="message"></div>
+
+<script>
+  const EMOJIS = ['🎯','🎮','🏆','⭐','🎲','🎸','🚀','💎'];
+  let cards = [], firstCard = null, secondCard = null;
+  let lockBoard = false, moves = 0, pairs = 0;
+
+  const boardEl   = document.getElementById('board');
+  const movesEl   = document.getElementById('moves');
+  const pairsEl   = document.getElementById('pairs');
+  const messageEl = document.getElementById('message');
+
+  document.getElementById('reset-btn').addEventListener('click', initGame);
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function initGame() {
+    moves = 0; pairs = 0;
+    firstCard = null; secondCard = null;
+    lockBoard = false;
+    movesEl.textContent = '0';
+    pairsEl.textContent = '0';
+    messageEl.textContent = '';
+
+    const deck = shuffle([...EMOJIS, ...EMOJIS]);
+    cards = deck.map((emoji, i) => ({ id: i, emoji, flipped: false, matched: false }));
+    renderBoard();
+  }
+
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    cards.forEach((card, i) => {
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.innerHTML = `
+        <div class="card-inner">
+          <div class="card-front">❓</div>
+          <div class="card-back">${card.emoji}</div>
+        </div>`;
+      div.addEventListener('click', () => onCardClick(i));
+      boardEl.appendChild(div);
+    });
+  }
+
+  function onCardClick(i) {
+    if (lockBoard || cards[i].matched || cards[i].flipped) return;
+
+    cards[i].flipped = true;
+    boardEl.children[i].classList.add('flipped');
+
+    if (firstCard === null) {
+      firstCard = i;
+      return;
+    }
+
+    secondCard = i;
+    lockBoard = true;
+    moves++;
+    movesEl.textContent = moves;
+
+    if (cards[firstCard].emoji === cards[secondCard].emoji) {
+      cards[firstCard].matched = true;
+      cards[secondCard].matched = true;
+      boardEl.children[firstCard].classList.add('matched');
+      boardEl.children[secondCard].classList.add('matched');
+      pairs++;
+      pairsEl.textContent = pairs;
+      resetPick();
+      if (pairs === 8) messageEl.textContent = `🎉 클리어! (${moves}번 시도)`;
+    } else {
+      setTimeout(() => {
+        cards[firstCard].flipped = false;
+        cards[secondCard].flipped = false;
+        boardEl.children[firstCard].classList.remove('flipped');
+        boardEl.children[secondCard].classList.remove('flipped');
+        resetPick();
+      }, 700);
+    }
+  }
+
+  function resetPick() {
+    firstCard = null;
+    secondCard = null;
+    lockBoard = false;
+  }
+
+  initGame();
+</script>
+</body>
+</html>
